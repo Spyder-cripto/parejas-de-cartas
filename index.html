@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parejas de cartas</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:#2b2620;font-family:Georgia,serif;text-align:center;
+ background:radial-gradient(circle at 8% 6%,#ffd6ea 0,transparent 34%),radial-gradient(circle at 94% 16%,#cdeeff 0,transparent 36%),radial-gradient(circle at 6% 72%,#fff0b3 0,transparent 38%),radial-gradient(circle at 94% 92%,#c9ffd8 0,transparent 38%),#fffdf5;background-attachment:fixed}
+main{max-width:860px;margin:0 auto;padding:16px}
+h1{margin:.2em 0 0;font-size:min(10vw,60px);line-height:1.05}
+h1 span{-webkit-text-stroke:1.5px #2b2620;paint-order:stroke fill}
+.bar{width:60%;max-width:340px;height:10px;border-radius:6px;margin:12px auto 16px;background:linear-gradient(90deg,#ff1744,#ff9100,#ffd600,#00c853,#00b0ff,#aa00ff)}
+.card{background:#fff;border-radius:14px;padding:4px 20px;border-left:10px solid #ff9100;box-shadow:0 6px 18px #0002;text-align:left}
+.card p{line-height:1.45}
+.tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:18px 0 8px}
+.tab{font:700 16px Georgia,serif;padding:9px 16px;border-radius:30px;border:3px solid #2962ff;background:#fff;color:#2962ff;cursor:pointer}
+.tab.on{background:#2962ff;color:#fff}
+.tab.done::after{content:" ✓";color:#00c853}
+.tab.on.done::after{color:#b9f6ca}
+#info{min-height:3em;font-size:17px;margin:6px 0}
+.board{display:grid;justify-content:center;gap:8px 6px;margin:14px auto}
+.slot{width:var(--s);height:calc(var(--s)*1.35);border-radius:10px;border:3px dashed #b9b0a0;background:#ffffffaa;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;font:700 calc(var(--s)*.55)/1 Georgia,serif}
+.slot .ix{position:absolute;bottom:-18px;font:11px sans-serif;color:#8a8070}
+
+.slot.full{border:0;background:none;padding:0;box-shadow:0 6px 12px #0004}
+.slot.full svg{width:100%;height:100%;display:block;pointer-events:none}
+.slot{transition:transform .12s}
+.slot.full:not(.fixed){touch-action:none;cursor:grab}
+.slot.pr{transform:translateY(-9px) scale(1.07);z-index:2}
+.slot.pop{animation:pp .28s}
+@keyframes pp{0%{transform:scale(.55) rotate(-9deg)}60%{transform:scale(1.12) rotate(3deg)}100%{transform:none}}
+.chip{touch-action:none}
+.chip svg{pointer-events:none}
+.ghost{position:fixed;z-index:30;width:62px;height:87px;pointer-events:none;transform:rotate(7deg) scale(1.12);filter:drop-shadow(0 12px 10px #0006)}
+.ghost svg{width:100%;height:100%}
+.slot.fixed{cursor:default;outline:4px solid #ffb300;outline-offset:2px;border-radius:12px}
+.slot.fixed::before{content:"🔒";position:absolute;top:-13px;right:-9px;font-size:calc(var(--s)*.38)}
+.slot.ok{box-shadow:0 0 0 4px #00e676,0 5px 10px #0003}
+.slot.bad{box-shadow:0 0 0 4px #ff1744,0 5px 10px #0003;animation:sh .35s}
+@keyframes sh{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+.pal{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:26px 0 10px}
+
+.chip{position:relative;width:62px;height:87px;cursor:pointer;filter:drop-shadow(0 5px 6px #0004);transition:transform .12s}
+.chip svg{width:100%;height:100%;display:block}
+.chip small{position:absolute;bottom:-9px;right:-9px;background:#2b2620;color:#fff;border-radius:50%;width:24px;height:24px;font:700 14px/24px sans-serif;border:2px solid #fff}
+.chip.sel{transform:translateY(-10px) scale(1.08);filter:drop-shadow(0 0 0 #000) drop-shadow(0 8px 8px #0006)}
+.chip.sel::after{content:'';position:absolute;inset:-5px;border:4px solid #2b2620;border-radius:14px}
+.fan{position:relative;height:112px;width:300px;margin:6px auto 0}
+.fan svg{position:absolute;bottom:0;width:66px;height:92px;filter:drop-shadow(0 5px 6px #0004);transform-origin:50% 120%}
+.chip.zero{opacity:.3;cursor:not-allowed}
+button.act{font:700 16px Georgia,serif;padding:10px 18px;margin:4px;border:0;color:#fff;border-radius:30px;cursor:pointer;box-shadow:0 4px 10px #0003;text-shadow:0 1px 3px #0005}
+#imp{background:linear-gradient(90deg,#aa00ff,#ff4081)}
+#reset{background:linear-gradient(90deg,#ff1744,#ff9100)}
+#msg{min-height:2.4em;font-weight:700;font-size:20px;margin:10px 0}
+.proof{background:#fff;border-radius:14px;padding:8px 20px;border-left:10px solid #00c853;box-shadow:0 6px 18px #0002;text-align:left;margin-top:10px}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:9}
+.hint{font-size:14px;color:#6b6258}
+</style></head><body><main>
+<h1 id="t"></h1>
+<div class="fan" id="fan"></div>
+<div class="bar"></div>
+<div class="card">
+<p>Tienes cartas numeradas por parejas: dos unos, dos doses, dos treses… Colócalas en fila de tal manera que <b>el número de cada pareja indique cuántas cartas hay entre ellas</b>.</p>
+<p>Ejemplo con tres parejas: <b>3 1 2 1 3 2</b>. Entre los dos 1 hay 1 carta, entre los dos 2 hay 2 y entre los dos 3 hay 3.</p>
+</div>
+<div class="tabs" id="tabs"></div>
+<div id="info"></div>
+<div class="board" id="board"></div>
+<div id="hov" class="hint" style="min-height:1.6em"></div>
+<div class="pal" id="pal"></div>
+<div id="msg"></div>
+<div>
+ <button class="act" id="imp">Creo que es imposible</button>
+ <button class="act" id="reset">Empezar de nuevo</button>
+</div>
+<p class="hint">Arrastra las cartas a los huecos (o toca un número y luego un hueco). Toca una carta colocada para quitarla, o arrástrala a otro hueco; pasa el ratón por encima para ver su pareja. Las cartas con 🔒 ya están fijadas.</p>
+<div id="proof"></div>
+</main>
+<canvas id="fx"></canvas>
+<script>
+const COL=['#ff1744','#ff9100','#ffd600','#00c853','#00b0ff','#2962ff','#aa00ff','#ff4081','#00bfa5','#76ff03'];
+const DARK=new Set([3,10]);  // números cuyo color es claro -> texto oscuro
+document.getElementById('t').innerHTML=[...'Parejas de cartas'].map((ch,i)=>ch==' '?' ':`<span style="color:${COL[i%COL.length]}">${ch}</span>`).join('');
+// pos en base 0
+const LEVELS=[
+ {n:7, fixed:{2:1,7:4}, solvable:true},
+ {n:8, fixed:{4:1,6:3}, solvable:true},
+ {n:10,fixed:{},        solvable:false}
+];
+const $=id=>document.getElementById(id);
+let lv=0,arr=[],sel=0,over=false,lastPlaced=-1,suppress=false,drag=null;
+let done=[];try{done=JSON.parse(localStorage.getItem('langford-done')||'[]');}catch(e){}
+const save=()=>{try{save();}catch(e){}};
+/* ---------- sonido ---------- */
+let AC;function ac(){if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();return AC;}
+function tone(f,t0,d,type='square',vol=.12,glideTo=null){const c=ac(),o=c.createOscillator(),g=c.createGain();
+ o.type=type;o.frequency.setValueAtTime(f,c.currentTime+t0);if(glideTo)o.frequency.exponentialRampToValueAtTime(glideTo,c.currentTime+t0+d);
+ g.gain.setValueAtTime(0,c.currentTime+t0);g.gain.linearRampToValueAtTime(vol,c.currentTime+t0+.02);g.gain.setValueAtTime(vol,c.currentTime+t0+d*.7);g.gain.linearRampToValueAtTime(0,c.currentTime+t0+d);
+ o.connect(g);g.connect(c.destination);o.start(c.currentTime+t0);o.stop(c.currentTime+t0+d+.05);}
+function fanfare(){const N={C5:523,E5:659,G5:784,C6:1047,D6:1175,E6:1319,G6:1568,F5:698,A5:880};
+ [['C5',0,.14],['E5',.14,.14],['G5',.28,.14],['C6',.42,.3],['G5',.76,.14],['C6',.9,.14],['E6',1.04,.4],
+  ['F5',1.5,.14],['A5',1.64,.14],['C6',1.78,.14],['D6',1.92,.14],['E6',2.1,.35],['G6',2.5,.9]]
+ .forEach(([n,t,d])=>{tone(N[n],t,d,'square',.1);tone(N[n]/2,t,d,'triangle',.12);});
+ [523,659,784,1047].forEach(f=>tone(f,2.5,1.2,'triangle',.09));}
+function trombone(){[[233,0,.45],[220,.5,.45],[208,1,.45]].forEach(([f,t,d])=>tone(f,t,d,'sawtooth',.14));tone(196,1.5,1.2,'sawtooth',.16,140);}
+function pop(){tone(660,0,.08,'triangle',.1);}
+/* ---------- confeti ---------- */
+const cv=$('fx'),cx=cv.getContext('2d');let parts=[],run=false;
+function confetti(){cv.width=innerWidth;cv.height=innerHeight;parts=[];
+ for(let i=0;i<220;i++)parts.push({x:Math.random()*cv.width,y:-20-Math.random()*cv.height*.6,vx:(Math.random()-.5)*5,vy:2+Math.random()*5,r:5+Math.random()*7,c:COL[i%COL.length],a:Math.random()*6,va:(Math.random()-.5)*.4});
+ if(!run){run=true;requestAnimationFrame(step);} }
+let T0=0;function step(ts){if(!T0)T0=ts;cx.clearRect(0,0,cv.width,cv.height);let alive=0;
+ for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.06;p.a+=p.va;if(p.y<cv.height+20)alive++;
+  cx.save();cx.translate(p.x,p.y);cx.rotate(p.a);cx.fillStyle=p.c;cx.fillRect(-p.r/2,-p.r/4,p.r,p.r/2);cx.restore();}
+ if(alive&&ts-T0<7000)requestAnimationFrame(step);else{cx.clearRect(0,0,cv.width,cv.height);run=false;T0=0;}}
+
+const CC=['#e0102f','#f57c00','#d9a400','#00a844','#0091d5','#2250d6','#8e00d6','#e91e75','#00957f','#4caf00'];
+const SUIT=['♠','♥','♦','♣','★','✿','♠','♥','♦','♣'];
+const SIX=[[0,0],[2,0],[0,.5],[2,.5],[0,1],[2,1]];
+const SIDE=[[0,0],[2,0],[0,1/3],[2,1/3],[0,2/3],[2,2/3],[0,1],[2,1]];
+const PIPS={1:[[1,.5]],2:[[1,0],[1,1]],3:[[1,0],[1,.5],[1,1]],4:[[0,0],[2,0],[0,1],[2,1]],5:[[0,0],[2,0],[1,.5],[0,1],[2,1]],6:SIX,7:[...SIX,[1,.25]],8:[...SIX,[1,.25],[1,.75]],9:[...SIDE,[1,.5]],10:[...SIDE,[1,1/6],[1,5/6]]};
+function cardSVG(v){const c=CC[v-1],g=SUIT[v-1],pp=PIPS[v];const big=v==1?58:(v>=7?21:25);
+ let pips='';for(const [cx,cy] of pp){const x=32+cx*18,y=30+cy*80,flip=cy>0.5&&v>1&&cx!=1?' transform="rotate(180 '+x+' '+y+')"':'';
+  pips+=`<text x="${x}" y="${y+big*.34}" font-size="${big}" text-anchor="middle" fill="${c}"${flip}>${g}</text>`;}
+ const corner=`<text x="13" y="24" font-size="21" font-weight="700" text-anchor="middle" fill="${c}" font-family="Georgia,serif">${v}</text><text x="13" y="40" font-size="15" text-anchor="middle" fill="${c}">${g}</text>`;
+ return `<svg viewBox="0 0 100 140" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="f${v}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="${c}" stop-opacity=".16"/></linearGradient></defs>
+ <rect x="2" y="2" width="96" height="136" rx="11" fill="url(#f${v})" stroke="${c}" stroke-width="4"/>
+ <rect x="8" y="8" width="84" height="124" rx="7" fill="none" stroke="${c}" stroke-width="1.2" stroke-dasharray="3 3" opacity=".55"/>
+ ${corner}<g transform="rotate(180 50 70)">${corner}</g>${pips}</svg>`;}
+/* ---------- juego ---------- */
+function start(i){lv=i;const L=LEVELS[i],len=2*L.n;arr=Array(len).fill(0);for(const p in L.fixed)arr[p]=L.fixed[p];
+ sel=0;over=false;$('msg').textContent='';$('msg').style.color='';$('proof').innerHTML='';render();}
+function counts(){const c={};arr.forEach(v=>{if(v)c[v]=(c[v]||0)+1;});return c;}
+function pairState(){const pos={};arr.forEach((v,i)=>{if(v)(pos[v]=pos[v]||[]).push(i);});
+ const st={};for(const k in pos)if(pos[k].length==2)st[k]=(pos[k][1]-pos[k][0]-1==+k)?'ok':'bad';return st;}
+function render(){
+ const L=LEVELS[lv],n=L.n;
+ $('tabs').innerHTML='';LEVELS.forEach((l,i)=>{const b=document.createElement('button');b.className='tab'+(i==lv?' on':'')+(done.includes(i)?' done':'');b.textContent=`Nivel ${i+1} · ${l.n} parejas`;b.onclick=()=>start(i);$('tabs').appendChild(b);});
+ const nf=Object.keys(L.fixed).length;
+ $('info').textContent=`${2*n} cartas (${n} parejas).`+(nf?` ${nf==1?'Hay una carta fijada':'Hay '+nf+' cartas fijadas'} (🔒).`:' No hay ninguna carta fijada.');
+ const size=Math.max(28,Math.min(58,Math.floor((Math.min(innerWidth,860)-36)/n)-8));
+ const bd=$('board');bd.style.setProperty('--s',size+'px');bd.style.gridTemplateColumns=`repeat(${n},${size}px)`;bd.innerHTML='';
+ const ps=pairState();
+ arr.forEach((v,i)=>{const d=document.createElement('div');let cls='slot';
+  if(v){cls+=' full';if(L.fixed[i]!==undefined)cls+=' fixed';if(ps[v])cls+=' '+ps[v];if(i==lastPlaced)cls+=' pop';}
+  d.className=cls;if(v){d.innerHTML=cardSVG(v);}
+  d.innerHTML+=`<span class="ix">${i+1}</span>`;d.onclick=()=>{if(suppress)return;slot(i);};d.onpointerdown=e=>{if(over||!arr[i]||L.fixed[i]!==undefined)return;startDrag(e,arr[i],i);};d.onmouseenter=()=>hover(i);d.onmouseleave=()=>hover(-1);bd.appendChild(d);});
+ const c=counts();$('pal').innerHTML='';
+ for(let k=1;k<=n;k++){const left=2-(c[k]||0);const ch=document.createElement('div');ch.className='chip'+(k==sel?' sel':'')+(left==0?' zero':'');
+  ch.innerHTML=cardSVG(k)+'<small>'+left+'</small>';ch.onclick=()=>{if(suppress)return;if(left>0&&!over){sel=k;render();}};ch.onpointerdown=e=>{if(left>0&&!over)startDrag(e,k,null);};$('pal').appendChild(ch);}
+}
+function slot(i){if(over)return;const L=LEVELS[lv];
+ if(L.fixed[i]!==undefined)return;
+ if(arr[i]){arr[i]=0;pop();render();return;}
+ if(!sel)return;const c=counts();if((c[sel]||0)>=2)return;
+ arr[i]=sel;lastPlaced=i;pop();
+ const left=2-((c[sel]||0)+1);if(left==0){const nx=[...Array(L.n).keys()].map(x=>x+1).find(k=>(k==sel?0:(counts()[k]||0))<2&&k!=sel);if(nx)sel=nx;}
+ render();check();}
+
+/* ---------- arrastrar y soltar ---------- */
+function startDrag(e,v,from){drag={v,from,x0:e.clientX,y0:e.clientY,moved:false,el:null};}
+addEventListener('pointermove',e=>{if(!drag)return;
+ if(!drag.moved&&Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)>7){drag.moved=true;const g=document.createElement('div');g.className='ghost';g.innerHTML=cardSVG(drag.v);document.body.appendChild(g);drag.el=g;hover(-1);}
+ if(drag.moved){drag.el.style.left=(e.clientX-31)+'px';drag.el.style.top=(e.clientY-44)+'px';e.preventDefault();}},{passive:false});
+function endDrag(e,cancel){if(!drag)return;const d=drag;drag=null;
+ if(!d.moved)return;
+ d.el.remove();suppress=true;setTimeout(()=>{suppress=false;},0);
+ if(cancel||over)return;
+ const L=LEVELS[lv];const el=document.elementFromPoint(e.clientX,e.clientY);const sl=el&&el.closest('.slot');
+ const idx=sl?[...$('board').children].indexOf(sl):-1;
+ if(idx<0){if(d.from!=null){arr[d.from]=0;pop();render();}return;}
+ if(L.fixed[idx]!==undefined)return;
+ if(d.from==null){if(arr[idx])return;const c=counts();if((c[d.v]||0)>=2)return;arr[idx]=d.v;}
+ else{if(idx==d.from)return;const t=arr[idx];arr[idx]=d.v;arr[d.from]=t;}
+ lastPlaced=idx;pop();render();check();}
+addEventListener('pointerup',e=>endDrag(e,false));
+addEventListener('pointercancel',e=>endDrag(e,true));
+function hover(i){const h=$('hov');document.querySelectorAll('.slot.pr').forEach(x=>x.classList.remove('pr'));
+ if(i<0||!arr[i]||(drag&&drag.moved)){h.textContent='';return;}
+ const v=arr[i],idx=arr.map((x,k)=>x==v?k:-1).filter(k=>k>=0);
+ if(idx.length<2){h.textContent='Carta '+v+': falta colocar su pareja.';return;}
+ const gap=idx[1]-idx[0]-1,sl=document.querySelectorAll('.slot');idx.forEach(k=>sl[k].classList.add('pr'));
+ h.textContent='Pareja del '+v+': hay '+gap+' carta'+(gap==1?'':'s')+' entre ellas (deben ser '+v+').';}
+function check(){const L=LEVELS[lv];if(arr.some(v=>!v))return;
+ const ps=pairState();
+ if(Object.values(ps).every(s=>s=='ok')){win();}
+ else{$('msg').style.color='#ff1744';$('msg').textContent='Todas las cartas están puestas, pero hay parejas mal (en rojo). Quita alguna y prueba otra cosa.';trombone();}}
+function win(){over=true;if(!done.includes(lv)){done.push(lv);save();}
+ fanfare();confetti();$('msg').style.color='#00a040';
+ $('msg').textContent='🎉 ¡Lo has conseguido! Es la única solución posible con esas cartas fijadas.'+(lv<LEVELS.length-1?' Pasa al siguiente nivel.':'');render();}
+$('imp').onclick=()=>{if(over)return;const L=LEVELS[lv];
+ if(L.solvable){$('msg').style.color='#ff1744';$('msg').textContent='❌ Sí que tiene solución. ¡Sigue buscando!';trombone();return;}
+ over=true;done.includes(lv)||done.push(lv);save();
+ fanfare();confetti();$('msg').style.color='#00a040';$('msg').textContent='🎉 ¡Correcto! Con 10 parejas no hay ninguna forma de colocarlas.';
+ $('proof').innerHTML=`<div class="proof"><p><b>¿Por qué es imposible?</b> Numera las 20 posiciones del 1 al 20: suman 210, un número <b>par</b>.</p>
+ <p>Si una pareja de valor k empieza en la posición p, la otra carta está en p + k + 1. Juntas ocupan p + (p + k + 1) = 2p + k + 1, que tiene la misma paridad que k + 1.</p>
+ <p>Sumando las diez parejas, el total tiene la paridad de (1+1) + (2+1) + … + (10+1) = 2 + 3 + … + 11 = 65, un número <b>impar</b>. Pero tiene que valer 210, que es par: contradicción.</p>
+ <p>El mismo argumento sirve para cualquier número de parejas que deje resto 1 o 2 al dividir entre 4 (5, 6, 9, 10, 13, 14…).</p></div>`;render();};
+$('reset').onclick=()=>start(lv);
+addEventListener('resize',render);
+(function(){const f=$('fan');[1,2,3,4,5].forEach((v,i)=>{const d=document.createElement('div');d.innerHTML=cardSVG(v);const e=d.firstChild;e.style.left=(20+i*48)+'px';e.style.transform='rotate('+((i-2)*14)+'deg)';f.appendChild(e);});})();
+start(0);
+</script></body></html>
